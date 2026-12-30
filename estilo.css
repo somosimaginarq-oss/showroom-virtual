@@ -5,7 +5,7 @@
   --panel:rgba(9,18,33,.86);--linea:rgba(246,240,228,.2);--fina:rgba(246,240,228,.12);--c:#e0bd86;--pad:clamp(16px,2.6vw,40px);
   --serif:Cormorant,'Cormorant Garamond',Georgia,serif;--rot:Montserrat,sans-serif;--suave:cubic-bezier(.2,.7,.2,1);--z:1}
 /* En monitores grandes y televisores los textos y botones crecen juntos (--z lo calcula recorrido.js) */
-#barra,#puerta>*,#saludo,#saltar,#continuar,#panelPiso,#saltarVuelo,#cab,#planta .aviso,.et,#pie,#ficha,.hoja,#niveles::before,#visita{zoom:var(--z)}
+#barra,#puerta>*,#saludo,#saltar,#continuar,#panelPiso,#saltarVuelo,.girar,#cab,#planta .aviso,.et,#pie,#ficha,.hoja,#niveles::before,#visita{zoom:var(--z)}
 /* Imagen reflejada y desenfocada que completa la pantalla cuando la foto se muestra entera */
 #ambiente,#fondo,.reflejo{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);filter:blur(22px) brightness(.72);pointer-events:none}
 .borde-x,#mapa.borde-x img{-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
@@ -66,15 +66,19 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke
 #intro{background:#0a1424}
 #escenario{position:absolute}
 #intro,#planta,#interior,#vuelo{overflow:clip}
-#intro video,#noche{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:0}
+#intro video,#noche,.lado{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:0}
 #intro video.on{opacity:1}
 #v2{transition:opacity .3s}
 #noche{transition:opacity .35s}.elige #noche{opacity:1}
 #intro::after{content:'';position:absolute;inset:auto 0 0;height:60%;background:linear-gradient(transparent,rgba(7,14,27,.9));pointer-events:none;transition:opacity .6s}
 #intro::before{content:'';position:absolute;z-index:1;inset:0 0 auto;height:130px;background:linear-gradient(rgba(7,14,27,.62),transparent);pointer-events:none;opacity:0;transition:opacity .6s}
+.lado{opacity:0;transition:opacity .25s}.lado.on{opacity:1}
+#escenario{transition:transform .8s var(--suave)}.gira #escenario{transition:left .6s cubic-bezier(.45,0,.25,1),transform .8s var(--suave)}
+#escenario.asoma-izq{transform:scale(1.016) translateX(.65%)}#escenario.asoma-der{transform:scale(1.016) translateX(-.65%)}
+.elige #escenario{touch-action:none}
 .elige #intro::before{opacity:1}
 .elige #intro::after{opacity:.5}
-#torres{position:absolute;inset:0;width:100%;height:100%;visibility:hidden;z-index:1}
+#torres{position:absolute;inset:0;width:100%;height:100%;visibility:hidden;z-index:1;transition:opacity .35s}.gira #torres{pointer-events:none}
 .dos #torres,.elige #torres{visibility:visible}
 #torre{fill:transparent;cursor:pointer}
 #franja{fill:#ffe2ac;fill-opacity:0;stroke:#fff;stroke-width:1.2;stroke-opacity:0;pointer-events:none;transition:fill-opacity .2s}
@@ -95,8 +99,24 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke
 .pausa #continuar{opacity:1;visibility:visible}.pausa #intro{cursor:pointer}
 #intro video{transition:filter .5s}.pausa #v1{filter:brightness(.6)}
 #panelPiso{position:absolute;right:var(--pad);bottom:var(--pad);width:328px;padding:26px 28px 28px;border:1px solid var(--linea);border-radius:2px;background:var(--panel);opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .4s,transform .5s var(--suave)}
+/* Girar alrededor del edificio: un icono a cada lado. El aro se dibuja al acercarse y marca el avance del giro */
+.girar{position:absolute;z-index:2;top:calc(var(--giro-y,300px)/var(--z));width:60px;height:60px;margin-top:-30px;border-radius:50%;display:grid;place-items:center;background:rgba(9,18,33,.5);opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s,background .3s,color .3s}
+#aIzq{left:max(var(--pad),var(--giro-x,0px)/var(--z))}#aDer{right:max(var(--pad),var(--giro-x,0px)/var(--z))}
+.elige .girar:not(.anda) .av{animation:aro 1.6s .9s var(--suave)}@keyframes aro{0%{stroke-dashoffset:1}55%{stroke-dashoffset:0;opacity:1}99%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:1;opacity:0}}
+.elige .girar:not(:disabled){opacity:1;visibility:visible;transition:opacity .4s,background .3s,color .3s}
+.girar::before{content:'';position:absolute;inset:-12px;border-radius:50%}
+.girar .i{width:26px;height:26px;transition:transform .5s var(--suave)}
+.aro{position:absolute;inset:0;width:100%;height:100%;fill:none;transform:rotate(-90deg)}#aIzq .aro{transform:scaleX(-1) rotate(-90deg)}
+.aro circle{stroke:rgba(246,240,228,.6);stroke-width:1.2}
+.aro .av{stroke:var(--arena);stroke-width:1.8;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--av,0));transition:stroke-dashoffset .6s var(--suave)}
+.girar.anda .av{transition:none}
+.girar:active{transform:scale(.94)}
+.elige .girar.anda,.girar:focus-visible{color:var(--arena)}
+@media(hover:hover){.girar:hover{color:var(--arena);background:rgba(9,18,33,.6)}.girar:hover:not(.anda){--av:1}#aIzq:hover .i{transform:translateX(-4px)}#aDer:hover .i{transform:translateX(4px)}}
+.girar.espera .i{animation:espera 1s ease-in-out infinite alternate}@keyframes espera{to{opacity:.3}}
+@media(max-width:560px),(max-height:480px){.girar{width:50px;height:50px;margin-top:-25px}.girar .i{width:23px;height:23px}}
 .elige #panelPiso{opacity:1;visibility:visible;transform:none}
-.vuela #panelPiso,.vuela #torres{opacity:0;transition:opacity .25s}
+.vuela #panelPiso,.vuela .girar,.vuela #torres,.gira #torres{opacity:0;transition:opacity .25s}
 #panelPiso h1{font-size:32px;margin-bottom:10px}
 #panelPiso .paso{justify-content:space-between}
 #panelPiso .nPiso{font-size:104px;line-height:.86;font-weight:300}
@@ -119,7 +139,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke
 /* Planta */
 #planta{background:var(--bg)}
 #mapa{position:absolute;left:0;top:0;width:2000px;height:1125px;transform-origin:0 0}
-#mapa.anim{transition:transform .7s cubic-bezier(.6,0,.3,1)}
+#mapa.anim{transition:transform .45s cubic-bezier(.6,0,.3,1)}
 #mapa img,#mapa svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #mapa svg{transition:opacity .45s}
 #mapa polygon{fill:var(--c);fill-opacity:.34;stroke:var(--c);stroke-width:2.2;stroke-linejoin:round;cursor:pointer;transition:fill-opacity .3s,stroke .3s,fill .3s}
@@ -152,7 +172,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke
 .marco{position:absolute;overflow:hidden}
 .foto img,.reflejo{transition:transform 0s .5s,opacity .7s ease}
 .foto img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;object-fit:cover;transform:scale(1.07)}
-.foto.on img{transform:none;transition:transform 1.3s var(--suave),opacity .7s ease}
+.foto.on img{transform:none;transition:transform .9s var(--suave),opacity .7s ease}
 .foto .dia{opacity:0}.de-dia .foto .dia{opacity:1}
 #titulo{display:flex;align-items:center;gap:26px;margin-top:8px}
 #hora{background:rgba(9,18,33,.72)}.luna,.de-dia .sol{display:none}.de-dia .luna{display:block}

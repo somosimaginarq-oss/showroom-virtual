@@ -68,20 +68,26 @@ function reflejar(lienzo, img, m) {  // pinta la imagen en su sitio y su reflejo
 }
 
 // Edificio: la torre entera, de la corona al ingreso. x de 690 a 1200 e y de 30 a 1000 en la imagen de 1920 x 1080.
-const ZONA_TORRE = [.36, .028, .625, .925], CENTRO_TORRE = .491;
+const ZONA_TORRE = [.36, .028, .625, .925];
+const CENTRO_TORRE = { frontal: .491, izquierda: .516, derecha: .506 };   // centro de la torre en cada vista
+let lado = 'frontal', hacia = 'frontal', girando = null;
 const escenario = $('escenario'), ambiente = $('ambiente'), portada = new Image();
 portada.src = 'media/portada.jpg';
 let marcoTorre = null;
 function encuadrarEdificio() {
   const W = innerWidth, H = innerHeight, panel = $('panelPiso'), alto = W / H < .85;
-  const pie = panel.offsetHeight * Z, borde = Math.min(40, Math.max(16, W * .026)) * Z;
+  const centro = CENTRO_TORRE[hacia], pie = panel.offsetHeight * Z, borde = Math.min(40, Math.max(16, W * .026)) * Z;
   const s = alto ? Math.min(H / FOTO_ALTO, (H - pie - borde) / 985) : encajar(ZONA_TORRE);
   const w = s * FOTO_ANCHO, h = s * FOTO_ALTO;
   let x = colocar(w, W, 0, 1);
-  if (!alto && w > W) x = Math.min(0, Math.max(W - w, Math.min(W / 2, (W - borde - panel.offsetWidth * Z) / 2) - w * CENTRO_TORRE));   // la torre se corre para que el panel no la tape
-  if (alto) x = Math.min(0, Math.max(W - w, W / 2 - w * CENTRO_TORRE));
+  if (!alto && w > W) x = Math.min(0, Math.max(W - w, Math.min(W / 2, (W + ($('aIzq').offsetWidth - panel.offsetWidth) * Z) / 2) - w * centro));   // la torre queda centrada entre los iconos y el panel
+  if (alto) x = Math.min(0, Math.max(W - w, W / 2 - w * centro));
   marcoTorre = { x, y: alto ? 0 : colocar(h, H, ZONA_TORRE[1], ZONA_TORRE[3]), w, h, s };
   poner(escenario, marcoTorre);
+  // los iconos de giro van a media distancia entre el borde y la torre, y en altura siempre entre la barra y el panel
+  $('intro').style.setProperty('--giro-x', `${Math.max(0, (x + w * (centro - .18)) / 2 - $('aIzq').offsetWidth * Z / 2)}px`);
+  $('intro').style.setProperty('--giro-y', `${Math.min(H * .47, ($('barra').getBoundingClientRect().bottom + H - pie - parseFloat(getComputedStyle(panel).bottom) * Z) / 2)}px`);
+  ubicarMarca();
   ambiente.hidden = !sobra(marcoTorre);
   pintarAmbiente(true);
 }
@@ -89,13 +95,13 @@ let ultimo = 0;
 function pintarAmbiente(ya) {
   if (ambiente.hidden || vista !== 'intro') return;
   const t = performance.now(), elige = cuerpo.classList.contains('elige');
-  if (ya !== true && (t - ultimo < 90 || elige)) return;
+  if (ya !== true && (t - ultimo < 90 || elige && !girando)) return;
   ultimo = t;
-  const v = v2.classList.contains('on') ? v2 : v1, o = elige ? $('noche') : v.readyState > 1 ? v : portada;
-  if (o.tagName === 'IMG' && !o.naturalWidth) return;
+  const v = v2.classList.contains('on') ? v2 : v1, o = girando ? girando : elige ? (LADOS[lado].foto || $('noche')) : v.readyState > 1 ? v : portada;
+  if (o.tagName === 'IMG' ? !o.naturalWidth : o.readyState < 2) return;
   reflejar(ambiente, o, marcoTorre);
 }
-(function vivo() { if (!v1.paused || !v2.paused) pintarAmbiente(); requestAnimationFrame(vivo); })();
+(function vivo() { if (!v1.paused || !v2.paused || girando) pintarAmbiente(); requestAnimationFrame(vivo); })();
 $('noche').onload = portada.onload = () => pintarAmbiente(true);
 
 /* ---------- Videos ---------- */
@@ -120,6 +126,7 @@ function segundo() {
 }
 function iniciar() {
   pila.length = 0;
+  alFrente();
   cuerpo.classList.remove('dos', 'elige', 'puerta', 'pausa');
   v2.classList.remove('on'); v2.pause(); v2.currentTime = 0;
   v1.currentTime = 0;
@@ -129,7 +136,9 @@ function iniciar() {
 }
 function elegir() {                  // edificio completo, listo para elegir piso
   cuerpo.classList.remove('dos', 'puerta', 'pausa');
+  alFrente();
   prepararVuelo();
+  prepararGiros();
   cuerpo.classList.add('elige');
   mostrar('intro');
   ponerPiso(piso);
@@ -159,7 +168,7 @@ $('sonidos').onclick = () => { sonidos(!SONIDO.activo); suena('clic'); };
 addEventListener('pointerdown', SONIDO.abrir, true);
 addEventListener('keydown', SONIDO.abrir, true);
 // Sonido general de botones. Los que tienen uno propio lo indican en PROPIO.
-const PROPIO = '[data-paso],#empezar,#continuar,#hora,#irPlanta,#atras,#aPlano,#cerrarFicha,.et,#interiores,#sonidos,.agenda,.cerrar,#saltarVuelo,.u';
+const PROPIO = '.girar,[data-paso],#empezar,#continuar,#hora,#irPlanta,#atras,#aPlano,#cerrarFicha,.et,#interiores,#sonidos,.agenda,.cerrar,#saltarVuelo,.u';
 document.addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse') return;
   const b = e.target.closest('button,select,.btn');
@@ -192,26 +201,57 @@ function curvaEn(x, y) {
 }
 const alto = (BASE - TECHO) / (P1 - P0 + 1);
 const linea = y => { const p = []; for (let x = CX[0]; x <= 1153; x += 14) p.push([x, curvaEn(x, y)]); return p; };
-$('corteP').setAttribute('points', TORRE);
-$('torre').setAttribute('points', TORRE);
+// Vistas laterales. Cada una guarda la curva de una losa (x,y) y el borde de los árboles;
+// las demás losas salen por perspectiva: todas convergen en la línea del horizonte.
+const HORIZONTE = 965, LOSA = .845, PISO_BAJO = .094, PISO_ALTO = .937;
+const pares = t => t.split(' ').map(p => p.split(',').map(Number));
+const LADOS = {
+  frontal: { torre: TORRE, izq: 733, der: 1153, losa: n => linea(BASE - n * alto), en: (x, n) => curvaEn(x, BASE - n * alto) },
+  izquierda: {
+    curva: '673,564 693,532 712,503 731,471 750,440 770,406 789,377 808,352 827,331 847,311 866,297 885,284 904,273 923,259 943,247 962,240 981,235 1000,230 1020,225 1039,222 1058,218 1077,215 1097,213 1116,213 1135,213 1154,213 1174,215 1193,218 1212,223 1231,230 1251,239 1270,250 1289,263 1308,280',
+    pie: '1308,776 1265,763 1223,757 1165,763 1132,801 1111,838 1073,880 1032,888 973,859 950,822 900,805 800,805 752,803 707,838 671,863'
+  },
+  derecha: {
+    curva: '698,360 714,315 731,290 748,272 764,259 781,249 798,239 815,232 831,226 848,220 865,216 882,213 886,213 888,226 898,226 915,226 932,226 934,226 936,223 949,225 965,233 967,233 982,239 999,246 1000,246 1016,255 1032,264 1049,275 1066,287 1083,300 1099,312 1116,326 1133,339 1150,355 1166,371 1183,390 1200,409 1217,435 1233,466 1250,526',
+    pie: '1250,901 1161,918 986,907 969,863 932,847 873,851 840,822 800,797 736,797 696,822'
+  },
+};
+for (const l of Object.values(LADOS)) if (l.curva) {
+  const c = pares(l.curva), y = (v, a) => HORIZONTE - (HORIZONTE - v) * a / LOSA, a = n => PISO_BAJO + (PISO_ALTO - PISO_BAJO) * n / (P1 - P0 + 1);
+  l.torre = c.map(p => `${p[0]},${y(p[1], 1).toFixed(0)}`).join(' ') + ' ' + l.pie;
+  l.izq = c[0][0]; l.der = c[c.length - 1][0];
+  l.losa = n => c.map(p => [p[0], y(p[1], a(n))]);
+  l.en = (x, n) => { let k = 0; while (k < c.length - 2 && x > c[k + 1][0]) k++; const t = Math.min(1, Math.max(0, (x - c[k][0]) / (c[k + 1][0] - c[k][0]))); return y(c[k][1] + (c[k + 1][1] - c[k][1]) * t, a(n)); };
+}
+function trazarTorre() { for (const id of ['corteP', 'torre']) $(id).setAttribute('points', LADOS[lado].torre); }
+trazarTorre();
 
+// El rótulo del piso va a la derecha de la torre; si ahí lo taparía el panel, pasa a la izquierda, y si tampoco cabe se oculta.
+let ladoMarca = 'der';
+function ubicarMarca() {
+  const L = LADOS[hacia], s = marcoTorre.s * 1.022, X = x => marcoTorre.x + marcoTorre.w / 2 + (x - 960.2) * s, largo = 200;
+  const p = $('panelPiso').getBoundingClientRect(), v = $('aIzq').getBoundingClientRect();
+  const nuevo = X(L.der + largo) < p.left ? 'der' : X(L.izq - largo) > v.right ? 'izq' : 'no';
+  $('marca').style.display = nuevo === 'no' ? 'none' : '';
+  if (nuevo !== ladoMarca) { ladoMarca = nuevo; ponerPiso(piso); }
+}
 function pisoEn(e) {
   const m = $('escena').getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
   let mejor = P0;
-  for (let n = P0; n <= P1; n++) if (p.y <= curvaEn(p.x, BASE - (n - P0) * alto)) mejor = n;
+  for (let n = P0; n <= P1; n++) if (p.y <= LADOS[lado].en(p.x, n - P0)) mejor = n;
   return mejor;
 }
 function ponerPiso(n) {
   piso = Math.min(P1, Math.max(P0, n));
   todos('.nPiso').forEach(e => e.textContent = piso);
   todos('[data-paso]').forEach(b => b.disabled = b.dataset.paso < 0 ? piso === P0 : piso === P1);
-  const y = BASE - (piso - P0) * alto, d = a => a.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L');
-  $('franja').setAttribute('d', `M${d(linea(y))}L${d(linea(y - alto).reverse())}Z`);
-  const my = curvaEn(1153, y - alto / 2);
-  $('marca').firstElementChild.setAttribute('d', `M1160 ${my}h52`);
+  const L = LADOS[lado], k = piso - P0, d = a => a.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L');
+  $('franja').setAttribute('d', `M${d(L.losa(k))}L${d(L.losa(k + 1).reverse())}Z`);
+  const der = ladoMarca !== 'izq', bx = der ? L.der : L.izq, my = L.en(bx, k + .5);
+  $('marca').firstElementChild.setAttribute('d', `M${bx + (der ? 7 : -7)} ${my}h${der ? 52 : -52}`);
   const [t, t2] = $('marca').querySelectorAll('text'), l = libresEn(piso);
   t.textContent = `Piso ${piso}`; t2.textContent = l ? `${l} disponible${l > 1 ? 's' : ''}` : 'Sin disponibles';
-  for (const x of [t, t2]) x.setAttribute('x', 1224);
+  for (const x of [t, t2]) { x.setAttribute('x', bx + (der ? 71 : -71)); x.setAttribute('text-anchor', der ? 'start' : 'end'); };
   t.setAttribute('y', my + 9); t2.setAttribute('y', my + 36);
   $('deslizar').value = piso;
   [...$('marcas').children].forEach((m, i) => m.classList.toggle('on', i + P0 === piso));
@@ -235,9 +275,131 @@ $('torre').onclick = e => {
 todos('[data-paso]').forEach(b => b.onclick = () => { ponerPiso(piso + +b.dataset.paso); tic(); if (vista === 'planta' && sel !== null) llenarFicha(); });
 $('irPlanta').onclick = () => { tic(); aPlanta(); };
 
+/* ---------- Edificio: vista frontal y laterales ----------
+   Cada giro es un solo video: va del frente a la vista, se detiene un instante y vuelve al frente.
+   Por eso ir y volver nunca corta la imagen. El orden es izquierda, frente, derecha: cada icono avanza un paso hacia su lado. */
+const LLEGADA = 2.4, SALIDA = 2.7;    // segundos: la toma está quieta entre uno y otro
+for (const v of ['izquierda', 'derecha']) {
+  const g = document.createElement('video'), f = new Image();
+  g.muted = true; g.playsInline = true; g.preload = 'none'; g.setAttribute('muted', ''); g.setAttribute('playsinline', '');
+  f.className = 'lado'; f.alt = `ALTÉRIA RESIDENCES, vista lateral ${v}`;
+  $('torres').before(g, f);
+  Object.assign(LADOS[v], { giro: g, foto: f });
+}
+const ORDEN = ['izquierda', 'frontal', 'derecha'], aIzq = $('aIzq'), aDer = $('aDer');
+let boton = aDer;                     // el icono que muestra el avance del giro
+function prepararGiro(v) {
+  const l = LADOS[v];
+  if (!l.foto || l.foto.src) return;
+  l.foto.src = `media/vista-${v}.jpg`;
+  if (!quieto) { l.giro.src = `media/giro-${v}.mp4`; l.giro.preload = 'auto'; l.giro.load(); }
+}
+const prepararGiros = () => setTimeout(() => Object.keys(LADOS).forEach(prepararGiro), 1200);   // primero carga el vuelo a la planta
+let turno = 0, luego = null;
+const avance = x => boton.style.setProperty('--av', x);
+function marcarLado(v) {              // en cada extremo queda solo el icono para regresar
+  for (const [b, otro, d, t] of [[aIzq, aDer, -1, 'izquierdo'], [aDer, aIzq, 1, 'derecho']]) {
+    const sig = ORDEN[ORDEN.indexOf(v) + d], foco = document.activeElement === b;
+    b.setAttribute('aria-label', sig === 'frontal' ? 'Volver a la vista frontal' : `Ver el lado ${t}`);
+    b.classList.remove('espera');
+    if (!cuerpo.classList.contains('gira')) { b.disabled = !sig; b.classList.remove('anda'); b.style.removeProperty('--av'); if (foco && !sig) otro.focus({ preventScroll: true }); }
+  }
+}
+marcarLado('frontal');
+function llegar(v) {                  // la vista quedó quieta: vuelve el sombreado de pisos
+  lado = hacia = v; girando = null;
+  for (const [k, l] of Object.entries(LADOS)) if (l.foto) {
+    l.foto.classList.toggle('on', k === v);
+    l.giro.pause();
+    if (k !== v) { l.giro.classList.remove('on'); if (l.giro.currentTime) l.giro.currentTime = 0; }
+  }
+  cuerpo.classList.remove('gira');
+  marcarLado(v);
+  trazarTorre(); ponerPiso(piso);
+}
+function alFrente() { turno++; luego = null; if (lado !== 'frontal' || cuerpo.classList.contains('gira')) llegar('frontal'); }
+// Reproduce un tramo y avisa al terminar: true si se vio, false si el video no pudo cargar.
+function tramo(v, ida, ritmo, yo) {
+  return new Promise(fin => {
+    const l = LADOS[v], g = l.giro, inicio = performance.now();
+    let listo = false, movio = inicio, previo = -1;
+    const cerrar = ok => { boton.classList.remove('espera'); fin(ok); };
+    if (quieto || g.error) return cerrar(false);
+    if (ida ? g.currentTime > .05 : g.currentTime < LLEGADA) g.currentTime = ida ? 0 : LLEGADA + .05;
+    g.playbackRate = g.defaultPlaybackRate = ritmo;
+    let fallo = false;
+    g.play().catch(() => fallo = true);
+    (function mira() {
+      if (yo !== turno) return;
+      const t = g.currentTime, ya = performance.now();
+      if (t !== previo) { previo = t; movio = ya; }
+      if (!listo && g.readyState > 1 && !g.seeking && (ida ? t > 0 && t < LLEGADA : t >= LLEGADA)) {
+        listo = true; girando = g;
+        boton.classList.remove('espera');
+        g.classList.add('on');
+        for (const o of Object.values(LADOS)) if (o.foto) { o.foto.classList.remove('on'); if (o !== l) o.giro.classList.remove('on'); }
+      }
+      if (!listo && ya - inicio > 250) boton.classList.add('espera');
+      if (listo) avance(Math.min(1, ida ? t / LLEGADA : Math.max(0, (t - SALIDA) / (g.duration - SALIDA))).toFixed(3));
+      if (fallo || g.error || ya - movio > (listo ? 2500 : 6000)) return cerrar(false);   // conexión lenta: cambia con un fundido
+      if (ida ? t >= LLEGADA + .03 : g.ended || t >= g.duration - .04) { g.pause(); return cerrar(true); }
+      requestAnimationFrame(mira);
+    })();
+  });
+}
+async function girar(v, alLlegar = null) {
+  luego = alLlegar;
+  escenario.classList.remove('asoma-izq', 'asoma-der');
+  if (v !== hacia) {
+    boton.classList.remove('anda', 'espera'); boton.style.removeProperty('--av');
+    boton = ORDEN.indexOf(v) < ORDEN.indexOf(hacia) ? aIzq : aDer;
+    boton.classList.add('anda'); avance(0);
+  }
+  if (cuerpo.classList.contains('gira')) { hacia = v; marcarLado(v); encuadrarEdificio(); return; }   // termina el tramo y sigue al nuevo destino
+  if (v !== lado) {
+    const yo = ++turno;
+    hacia = v;
+    prepararGiro(v);
+    cuerpo.classList.add('gira');
+    marcarLado(v);
+    encuadrarEdificio();
+    let en = lado;
+    while (en !== hacia) {
+      const vuelve = en !== 'frontal', meta = vuelve ? 'frontal' : hacia, directo = !vuelve || hacia === 'frontal' && !luego;
+      const ok = await tramo(vuelve ? en : meta, !vuelve, (PROYECTO.velocidadGiros || 1) * (directo && en === lado ? 1 : 1.35), yo);
+      if (yo !== turno) return;
+      en = ok ? meta : hacia;
+    }
+    llegar(en);
+    encuadrarEdificio();
+  }
+  const f = luego; luego = null;
+  if (f) f();
+}
+function paso(d) {                    // -1 hacia la izquierda, 1 hacia la derecha
+  const v = ORDEN[ORDEN.indexOf(hacia) + d];
+  if (!v) return;
+  suena('clic'); girar(v);
+}
+for (const [b, d, c] of [[aIzq, -1, 'asoma-izq'], [aDer, 1, 'asoma-der']]) {
+  b.onclick = () => paso(d);
+  // al acercar el mouse, el edificio se asoma hacia ese lado
+  b.onpointerenter = e => { const v = ORDEN[ORDEN.indexOf(hacia) + d]; if (v) prepararGiro(v); if (e.pointerType === 'mouse' && !cuerpo.classList.contains('gira')) escenario.classList.add(c); };
+  b.onpointerleave = () => escenario.classList.remove(c);
+}
+// Con el dedo, arrastrar el edificio también lo gira.
+let dedo = null;
+escenario.addEventListener('pointerdown', e => { dedo = e.pointerType !== 'mouse' && cuerpo.classList.contains('elige') ? [e.clientX, e.clientY] : null; });
+addEventListener('pointerup', e => {
+  if (!dedo) return;
+  const x = e.clientX - dedo[0], y = e.clientY - dedo[1];
+  dedo = null;
+  if (vista === 'intro' && !enVuelo && Math.abs(x) > 48 && Math.abs(x) > 1.5 * Math.abs(y)) paso(x > 0 ? -1 : 1);
+});
+
 /* ---------- Planta ---------- */
 function aPlanta(i = null, guardar = true) {
-  if (guardar) { if (vista === 'intro') { elegir(); recordar(); return volar(); } recordar(); }
+  if (guardar) { if (vista === 'intro') { if (hacia !== 'frontal' || cuerpo.classList.contains('gira')) return girar('frontal', aPlanta); elegir(); recordar(); return volar(); } recordar(); }
   $('planta').classList.remove('entra');
   cerrarEnPlanta();
   pintarPlanta();
@@ -278,6 +440,7 @@ function volar() {
   vv.onended = aterrizar;
   vv.onerror = aterrizar;
   plazo = setTimeout(aterrizar, 3000);       // si la conexión no alcanza, pasa directo a la planta
+  vv.playbackRate = vv.defaultPlaybackRate = PROYECTO.velocidadVuelo || 1;
   vv.play().catch(e => { if (e.name !== 'AbortError') aterrizar(); });
 }
 function aterrizar() {
@@ -417,7 +580,7 @@ function entrar(i) {
   }));
   ver(0);
   hora(esDia);
-  despues(380, () => {
+  despues(260, () => {
     mostrar('interior');
     ficha(innerWidth >= 1280 * Z && innerHeight >= 700 * Z);
     $('sig').focus({ preventScroll: true });
@@ -462,6 +625,7 @@ function atras() {
   if ($('ficha').classList.contains('planta') && !$('ficha').hidden && vista === 'planta') return cerrarEnPlanta();
   if (vista === 'interior') return foto > 0 ? ver(foto - 1) : volver();
   if (entrando()) return;
+  if (vista === 'intro' && hacia !== 'frontal') return void girar('frontal');
   if (vista === 'intro') return iniciar();
   const a = pila.pop();
   ficha(false);
@@ -580,10 +744,12 @@ addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft' && foto > 0) { e.preventDefault(); ver(foto - 1); }
   } else if (vista === 'planta' || cuerpo.classList.contains('elige') && vista === 'intro') {
     const d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+    const g = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (g && !enVuelo && vista === 'intro') { e.preventDefault(); paso(g); }
     if (d && !enVuelo) { e.preventDefault(); ponerPiso(piso + d); tic(); if (sel !== null) llenarFicha(); }
   }
   if (enVuelo) { if (e.key === 'Escape') caja.onclick(); return; }
-  if (e.key === 'Escape') vista === 'intro' ? (cuerpo.classList.contains('elige') || elegir()) : atras();
+  if (e.key === 'Escape') vista === 'intro' ? (cuerpo.classList.contains('elige') ? hacia !== 'frontal' && atras() : elegir()) : atras();
 });
 addEventListener('resize', () => {
   medir();

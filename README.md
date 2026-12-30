@@ -2,7 +2,7 @@
 
 Sitio estático en HTML, CSS y JavaScript puro. No usa React, Vite ni ninguna librería, así que **no hay nada que instalar ni compilar**: se sube tal cual.
 
-Recorrido: entrada → video 1 → video 2 → edificio (elegir piso) → video 3 → planta con 4 tipologías → sala, kitchenette y dormitorio, de día y de noche. Incluye tabla de disponibilidad, fichas, comparación y solicitud de visita.
+Recorrido: entrada → video 1 → video 2 → edificio (elegir piso, con vista frontal y laterales) → video 3 → planta con 4 tipologías → sala, kitchenette y dormitorio, de día y de noche. Incluye tabla de disponibilidad, fichas, comparación y solicitud de visita.
 
 ## Publicarlo gratis en GitHub Pages
 
@@ -46,7 +46,8 @@ Abre `index.html` con doble clic.
 
 - **Contacto:** en `datos.js`, completa `CONTACTO`. Mientras esté vacío, la solicitud de visita solo se puede copiar. El sitio no guarda datos de nadie.
 - **Precio por tipología:** el campo `precio` de cada una en `datos.js`.
-- **Velocidad de los videos 1 y 2:** `velocidadVideos` en `datos.js` (1 es la original).
+- **Velocidad de los movimientos:** en `datos.js`, `velocidadVideos` (videos 1 y 2), `velocidadGiros` (vistas laterales) y `velocidadVuelo` (bajada a la planta). 1 es la original.
+- **Vistas del edificio:** cada una usa dos archivos de `media/`, `giro-*.mp4` (la cámara va del frente a esa vista y regresa) y `vista-*.jpg` (la vista quieta). El sombreado de pisos está medido sobre esas imágenes; si las cambias, hay que volver a medirlo en `recorrido.js`.
 - **Encuadre de cada render:** `encuadre` en `datos.js` marca la parte que siempre se ve completa. Si la pantalla tiene otra proporción, la foto se reduce lo justo y el espacio que sobra se completa con su propio reflejo desenfocado.
 - **Televisor:** el sitio agranda textos y botones si reconoce el navegador de un televisor. Si conectas una computadora al televisor, agrega `?tv` al final de la dirección.
 
@@ -55,8 +56,8 @@ GitHub distingue mayúsculas de minúsculas: `Sala.jpg` y `sala.jpg` son archivo
 ## Límites de GitHub Pages
 
 - Con el plan gratuito el repositorio es público: cualquiera puede ver y descargar los archivos.
-- Hasta 1 GB por sitio y unos 100 GB de tráfico al mes. Este proyecto pesa cerca de 40 MB, unas 2,500 visitas completas al mes.
-- Al subir desde el navegador, cada archivo puede pesar hasta 25 MB. El más grande de este proyecto pesa 13 MB.
+- Hasta 1 GB por sitio y unos 100 GB de tráfico al mes. Este proyecto pesa cerca de 57 MB, unas 1,750 visitas completas al mes.
+- Al subir desde el navegador, cada archivo puede pesar hasta 25 MB. El más grande de este proyecto pesa 14 MB.
 - GitHub no permite usar Pages como alojamiento gratuito para operar un negocio en línea o una tienda. Sirve para presentar el proyecto; para la campaña de ventas conviene otro alojamiento, y esta misma carpeta funciona en cualquiera.
 - No tiene servidor: el formulario no envía correos por sí solo, abre WhatsApp o el correo del visitante con el mensaje listo.
 

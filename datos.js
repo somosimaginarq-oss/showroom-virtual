@@ -4,7 +4,9 @@ const PROYECTO = {
   descripcion: 'Arquitectura contemporánea, espacios diseñados para disfrutar y vistas panorámicas que transforman tu experiencia de vivir.',
   pisos: [5, 35],
   precios: 'Desde US$ 195,000 hasta US$ 315,000, según tipología',
-  velocidadVideos: 1.7,   // 1 es la velocidad original
+  velocidadVideos: 2.4,   // videos 1 y 2; 1 es la velocidad original
+  velocidadGiros: 1.7,    // giro hacia los lados del edificio
+  velocidadVuelo: 1.4,    // bajada del edificio a la planta
   aviso: 'Superficies, precios y disponibilidad referenciales.'
 };
 
